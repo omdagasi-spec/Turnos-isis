@@ -25,6 +25,14 @@ function formatClock(date: Date) {
   })
 }
 
+function formatDuration(minutes: number) {
+  if (minutes <= 0) return 'Ahora'
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
 export default function HomePage() {
   const [nombre, setNombre] = useState('')
   const [folio, setFolio] = useState<string | null>(null)
@@ -94,146 +102,73 @@ export default function HomePage() {
     [turnos]
   )
 
+  const estimateMinutes = (index: number) => {
+    const baseAttending = turnoAtendiendo ? 30 : 0
+    const baseCalled = turnoLlamado ? 5 : 0
+    return baseAttending + baseCalled + index * 30
+  }
+
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        padding: 16,
-        maxWidth: 420,
-        margin: '0 auto',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 20,
-        }}
-      >
+    <main style={{ minHeight: '100vh', padding: 16, maxWidth: 420, margin: '0 auto' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h1 style={{ margin: 0, fontSize: 28 }}>Turnos Isis</h1>
-        <div
-          style={{
-            background: '#1e293b',
-            padding: '10px 12px',
-            borderRadius: 12,
-            fontWeight: 'bold',
-          }}
-        >
+        <div style={{ background: '#1e293b', padding: '10px 12px', borderRadius: 12, fontWeight: 'bold' }}>
           {formatClock(now)}
         </div>
       </div>
 
-      <div
-        style={{
-          background: '#111827',
-          padding: 16,
-          borderRadius: 16,
-          marginBottom: 16,
-        }}
-      >
+      <div style={{ background: '#111827', padding: 16, borderRadius: 16, marginBottom: 16 }}>
         <h2 style={{ marginTop: 0 }}>Toma tu turno</h2>
 
         <input
           placeholder="Nombre"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
-          style={{
-            width: '100%',
-            padding: 14,
-            marginBottom: 12,
-            borderRadius: 12,
-            border: 'none',
-          }}
+          style={{ width: '100%', padding: 14, marginBottom: 12, borderRadius: 12, border: 'none' }}
         />
 
         <button
           onClick={handleTomarTurno}
           disabled={loading}
-          style={{
-            width: '100%',
-            padding: 16,
-            borderRadius: 12,
-            border: 'none',
-            background: '#22c55e',
-            color: 'white',
-            fontWeight: 'bold',
-          }}
+          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#22c55e', color: 'white', fontWeight: 'bold' }}
         >
           {loading ? 'Generando...' : 'Tomar turno'}
         </button>
       </div>
 
       {folio && (
-        <div
-          style={{
-            background: '#1e293b',
-            padding: 18,
-            borderRadius: 16,
-            marginBottom: 16,
-            textAlign: 'center',
-          }}
-        >
+        <div style={{ background: '#1e293b', padding: 18, borderRadius: 16, marginBottom: 16, textAlign: 'center' }}>
           <div>Tu turno es</div>
-          <div style={{ fontSize: 42, fontWeight: 'bold', color: '#22c55e' }}>
-            {folio}
-          </div>
+          <div style={{ fontSize: 42, fontWeight: 'bold', color: '#22c55e' }}>{folio}</div>
         </div>
       )}
 
-      <div
-        style={{
-          background: '#111827',
-          padding: 16,
-          borderRadius: 16,
-          marginBottom: 16,
-        }}
-      >
+      <div style={{ background: '#111827', padding: 16, borderRadius: 16, marginBottom: 16 }}>
         <div style={{ marginBottom: 8, opacity: 0.8 }}>Estado actual</div>
         <div style={{ fontSize: 24, fontWeight: 'bold', color: '#22c55e' }}>
           {turnoAtendiendo ? 'Lectura en curso' : 'No hay lectura en curso'}
         </div>
       </div>
 
-      <div
-        style={{
-          background: '#111827',
-          padding: 16,
-          borderRadius: 16,
-          marginBottom: 16,
-        }}
-      >
+      <div style={{ background: '#111827', padding: 16, borderRadius: 16, marginBottom: 16 }}>
         <div style={{ marginBottom: 8, opacity: 0.8 }}>Turno llamado</div>
         <div style={{ fontSize: 28, fontWeight: 'bold' }}>
           {turnoLlamado ? turnoLlamado.folio : 'Sin turno llamado'}
         </div>
       </div>
 
-      <div
-        style={{
-          background: '#111827',
-          padding: 16,
-          borderRadius: 16,
-        }}
-      >
+      <div style={{ background: '#111827', padding: 16, borderRadius: 16 }}>
         <h2 style={{ marginTop: 0 }}>Lista de espera</h2>
 
         {listaEspera.length === 0 && <div>No hay turnos en espera</div>}
 
-        {listaEspera.map((t) => (
-          <div
-            key={t.id}
-            style={{
-              background: '#1e293b',
-              padding: 14,
-              borderRadius: 12,
-              marginBottom: 10,
-            }}
-          >
+        {listaEspera.map((t, index) => (
+          <div key={t.id} style={{ background: '#1e293b', padding: 14, borderRadius: 12, marginBottom: 10 }}>
             <div style={{ fontWeight: 'bold' }}>{t.folio}</div>
             <div>{t.nombre}</div>
-            <div style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>
-              En espera
+            <div style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>En espera</div>
+            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 6 }}>
+              Espera aproximada: {formatDuration(estimateMinutes(index))}
             </div>
           </div>
         ))}
