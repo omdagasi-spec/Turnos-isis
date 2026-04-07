@@ -25,13 +25,30 @@ function formatClock(date: Date) {
   })
 }
 
-export default function AdminPage() {
-  const [turnos, setTurnos] = useState<Turno[]>([])
-  const [now, setNow] = useState(new Date())
-  const [password, setPassword] = useState('')
-  const [authorized, setAuthorized] = useState(false)
+function formatDuration(minutes: number) {
+  if (minutes <= 0) return 'Ahora'
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
 
-  const ADMIN_PASSWORD = 'IsisTemp2026!'
+function formatEstimatedTime(now: Date, minutes: number) {
+  const d = new Date(now.getTime() + minutes * 60000)
+  return d.toLocaleTimeString('es-MX', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export default function HomePage() {
+  const [nombre, setNombre] = useState('')
+  const [ticket, setTicket] = useState<string | null>(null)
+  const [turnos, setTurnos] = useState<Turno[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [now, setNow] = useState(new Date())
 
   const cargar = async () => {
     const { data, error } = await supabase
@@ -39,19 +56,66 @@ export default function AdminPage() {
       .select('*')
       .order('created_at', { ascending: true })
 
-    if (!error) setTurnos((data as Turno[]) || [])
+    if (error) {
+      setError(`No se pudieron cargar los turnos: ${error.message}`)
+      return
+    }
+
+    setTurnos((data as Turno[]) || [])
   }
 
   useEffect(() => {
-    if (!authorized) return
     cargar()
+
     const interval = setInterval(cargar, 3000)
     const clock = setInterval(() => setNow(new Date()), 1000)
+
     return () => {
       clearInterval(interval)
       clearInterval(clock)
     }
-  }, [authorized])
+  }, [])
+
+  const handleTomarTurno = async () => {
+    setError('')
+    setSuccess('')
+
+    if (!nombre.trim()) {
+      setError('El nombre es obligatorio.')
+      return
+    }
+
+    setLoading(true)
+
+    const { data, error } = await supabase.rpc('crear_turno', {
+      p_nombre: nombre.trim(),
+    })
+
+    setLoading(false)
+
+    if (error) {
+      setError(`No se pudo crear el turno: ${error.message}`)
+      return
+    }
+
+    const folioCreado =
+      Array.isArray(data) ? data?.[0]?.folio : (data as { folio?: string })?.folio
+
+    if (!folioCreado) {
+      setError('El turno se creó, pero no se pudo leer el folio devuelto.')
+      await cargar()
+      return
+    }
+
+    setTicket(folioCreado)
+    setSuccess('Turno generado correctamente.')
+    setNombre('')
+    await cargar()
+
+    setTimeout(() => {
+      setTicket(null)
+    }, 10000)
+  }
 
   const turnoLlamado = useMemo(
     () => turnos.find((t) => t.status === 'llamado') || null,
@@ -68,142 +132,101 @@ export default function AdminPage() {
     [turnos]
   )
 
-  const handleLlamarSiguiente = async () => {
-    const { error } = await supabase.rpc('llamar_siguiente_turno')
-    if (error) alert(error.message)
-    await cargar()
-  }
-
-  const handleIniciarAtencion = async () => {
-    if (!turnoLlamado) return
-    const { error } = await supabase.rpc('iniciar_atencion_turno', {
-      p_turno_id: turnoLlamado.id,
-    })
-    if (error) alert(error.message)
-    await cargar()
-  }
-
-  const handleFinalizarAtencion = async () => {
-    if (!turnoAtendiendo) return
-    const { error } = await supabase.rpc('finalizar_atencion_turno', {
-      p_turno_id: turnoAtendiendo.id,
-    })
-    if (error) alert(error.message)
-    await cargar()
-  }
-
-  const handlePasarTurno = async () => {
-    if (!turnoLlamado) return
-    const { error } = await supabase.rpc('pasar_turno', {
-      p_turno_id: turnoLlamado.id,
-    })
-    if (error) alert(error.message)
-    await cargar()
-  }
-
-  const handleBorrarTurnos = async () => {
-    const confirmacion = prompt('Escribe ELIMINAR para confirmar')
-    if (confirmacion !== 'ELIMINAR') return
-
-    const { error } = await supabase.rpc('borrar_todos_los_turnos')
-    if (error) alert(error.message)
-    await cargar()
-  }
-
-  if (!authorized) {
-    return (
-      <main style={{ minHeight: '100vh', padding: 16, maxWidth: 420, margin: '0 auto' }}>
-        <h1>Panel Admin</h1>
-        <input
-          type="password"
-          placeholder="Contraseña"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{ width: '100%', padding: 14, marginBottom: 12, borderRadius: 12, border: 'none' }}
-        />
-        <button
-          onClick={() => {
-            if (password === ADMIN_PASSWORD) setAuthorized(true)
-            else alert('Contraseña incorrecta')
-          }}
-          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#22c55e', color: 'white', fontWeight: 'bold' }}
-        >
-          Ingresar
-        </button>
-      </main>
-    )
+  const estimateMinutes = (index: number) => {
+    const baseAttending = turnoAtendiendo ? 30 : 0
+    const baseCalled = turnoLlamado ? 5 : 0
+    return baseAttending + baseCalled + index * 30
   }
 
   return (
-    <main style={{ minHeight: '100vh', padding: 16, maxWidth: 420, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <h1 style={{ margin: 0, fontSize: 28 }}>Panel Admin</h1>
-        <div style={{ background: '#1e293b', padding: '10px 12px', borderRadius: 12, fontWeight: 'bold' }}>
-          {formatClock(now)}
+    <main className="app-shell">
+      <div className="topbar">
+        <div className="brand-block">
+          <h1>Turnos Isis</h1>
+          <p>Sistema de turnos</p>
         </div>
+
+        <div className="clock">{formatClock(now)}</div>
       </div>
 
-      <div style={{ background: '#111827', padding: 16, borderRadius: 16, marginBottom: 16 }}>
-        <div style={{ opacity: 0.8, marginBottom: 8 }}>Estado actual</div>
-        <div style={{ fontSize: 24, fontWeight: 'bold' }}>
-          {turnoAtendiendo
-            ? `Atendiendo: ${turnoAtendiendo.folio}`
-            : turnoLlamado
-            ? `Llamado: ${turnoLlamado.folio}`
-            : 'No hay turno activo'}
+      {error && <div className="error-box">{error}</div>}
+      {success && !error && <div className="success-box">{success}</div>}
+
+      <section className="card">
+        <h2>Toma tu turno</h2>
+
+        <input
+          className="input"
+          placeholder="Nombre"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+        />
+
+        <div className="spacer-12" />
+
+        <button className="btn btn-green" onClick={handleTomarTurno} disabled={loading}>
+          {loading ? 'Generando...' : 'Tomar turno'}
+        </button>
+      </section>
+
+      {ticket && (
+        <section className="card ticket-box">
+          <div className="section-label">Tu turno es</div>
+          <div className="ticket">{ticket}</div>
+        </section>
+      )}
+
+      <section className="card">
+        <div className="section-label">Estado actual</div>
+        <div className="hero-value">
+          {turnoAtendiendo ? 'Lectura en curso' : 'No hay lectura en curso'}
         </div>
-      </div>
+      </section>
 
-      <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
-        <button
-          onClick={handleLlamarSiguiente}
-          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#2563eb', color: 'white', fontWeight: 'bold' }}
-        >
-          Llamar siguiente
-        </button>
+      <section className="card">
+        <div className="section-label">Turno llamado</div>
+        <div className="hero-value small">
+          {turnoLlamado ? turnoLlamado.folio : 'Sin turno llamado'}
+        </div>
+      </section>
 
-        <button
-          onClick={handleIniciarAtencion}
-          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#22c55e', color: 'white', fontWeight: 'bold' }}
-        >
-          Iniciar atención
-        </button>
+      <section className="card">
+        <h2>Lista de espera</h2>
 
-        <button
-          onClick={handleFinalizarAtencion}
-          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#7c3aed', color: 'white', fontWeight: 'bold' }}
-        >
-          Finalizar atención
-        </button>
+        {listaEspera.length === 0 && (
+          <div className="muted-empty">No hay turnos en espera</div>
+        )}
 
-        <button
-          onClick={handlePasarTurno}
-          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#f59e0b', color: 'white', fontWeight: 'bold' }}
-        >
-          Pasar turno
-        </button>
-      </div>
+        <div className="grid-gap">
+          {listaEspera.map((t, index) => {
+            const mins = estimateMinutes(index)
+            return (
+              <div className="queue-item" key={t.id}>
+                <div className="queue-top">
+                  <div>
+                    <div className="queue-folio">{t.folio}</div>
+                    <div className="queue-name">{t.nombre}</div>
+                  </div>
 
-      <div style={{ background: '#111827', padding: 16, borderRadius: 16, marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}>Lista de espera</h2>
-        {listaEspera.length === 0 && <div>No hay turnos en espera</div>}
-        {listaEspera.map((t) => (
-          <div key={t.id} style={{ background: '#1e293b', padding: 14, borderRadius: 12, marginBottom: 10 }}>
-            <div style={{ fontWeight: 'bold' }}>{t.folio}</div>
-            <div>{t.nombre}</div>
-          </div>
-        ))}
-      </div>
+                  <div className="badge badge-green">En espera</div>
+                </div>
 
-      <div style={{ background: '#3f1d1d', padding: 16, borderRadius: 16 }}>
-        <h2 style={{ marginTop: 0 }}>Acciones críticas</h2>
-        <button
-          onClick={handleBorrarTurnos}
-          style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', background: '#dc2626', color: 'white', fontWeight: 'bold' }}
-        >
-          Borrar turnos
-        </button>
-      </div>
+                <div className="meta-row">
+                  <div className="meta-box">
+                    <div className="meta-title">Espera aproximada</div>
+                    <div className="meta-value">{formatDuration(mins)}</div>
+                  </div>
+
+                  <div className="meta-box">
+                    <div className="meta-title">Hora estimada</div>
+                    <div className="meta-value">{formatEstimatedTime(now, mins)}</div>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
     </main>
   )
 }
