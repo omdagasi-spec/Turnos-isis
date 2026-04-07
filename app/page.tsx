@@ -12,7 +12,7 @@ type Turno = {
   id: number
   folio: string
   nombre: string
-  status: 'en_espera' | 'llamado' | 'atendiendo' | 'atendido' | 'omitido'
+  status: string
   created_at: string
   llamado_at: string | null
   atendiendo_at: string | null
@@ -186,7 +186,7 @@ export default function HomePage() {
       <section className="card">
         <div className="section-label">Turno llamado</div>
         <div className="hero-value small">
-          {turnoLlamado ? turnoLlamado.folio : 'Sin turno llamado'}
+          {turnoLlamado ? `${turnoLlamado.folio} - ${turnoLlamado.nombre}` : 'Sin turno llamado'}
         </div>
       </section>
 
@@ -225,6 +225,33 @@ export default function HomePage() {
               </div>
             )
           })}
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Diagnóstico de lectura</h2>
+
+        {turnos.length === 0 && (
+          <div className="muted-empty">La app no está leyendo registros.</div>
+        )}
+
+        <div className="grid-gap">
+          {turnos.map((t) => (
+            <div className="queue-item" key={t.id}>
+              <div className="queue-folio">{t.folio}</div>
+              <div className="queue-name">{t.nombre}</div>
+              <div className="meta-row">
+                <div className="meta-box">
+                  <div className="meta-title">Status real</div>
+                  <div className="meta-value">{String(t.status)}</div>
+                </div>
+                <div className="meta-box">
+                  <div className="meta-title">ID</div>
+                  <div className="meta-value">{t.id}</div>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
     </main>
