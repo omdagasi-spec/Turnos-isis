@@ -200,27 +200,32 @@ export default function AdminPage() {
     await cargar()
   }
 
-<section className="card">
-  <div className="section-label">Estado actual</div>
+  const handleBorrarTurnos = async () => {
+    limpiarMensajes()
 
-  <div className="hero-value small">
-    {turnoAtendiendo
-      ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
-      : turnoLlamado
-      ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
-      : 'No hay turno activo'}
-  </div>
+    const confirmacion = prompt('Escribe ELIMINAR para confirmar')
+    if (confirmacion !== 'ELIMINAR') {
+      setError('Confirmación cancelada.')
+      return
+    }
 
-  {turnoLlamado && (
-    <>
-      <div className="spacer-12" />
-      <div className="meta-box">
-        <div className="meta-title">Referencia de llamado</div>
-        <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
-      </div>
-    </>
-  )}
-</section>
+    if (hayTurnoActivo) {
+      setError(
+        'No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.'
+      )
+      return
+    }
+
+    const rpcResult = await supabase.rpc('borrar_todos_los_turnos')
+
+    if (rpcResult.error) {
+      setError(`No se pudieron borrar los turnos: ${rpcResult.error.message}`)
+      return
+    }
+
+    setSuccess('Todos los turnos fueron eliminados.')
+    await cargar()
+  }
 
   if (!authorized) {
     return (
@@ -279,29 +284,39 @@ export default function AdminPage() {
       {success && !error && <div className="success-box">{success}</div>}
 
       <section className="card">
-  <div className="section-label">Estado actual</div>
+        <div className="section-label">Estado actual</div>
 
-  <section className="card">
-  <div className="section-label">Estado actual</div>
+        <div className="hero-value small">
+          {turnoAtendiendo
+            ? `Atendiendo: ${turnoAtendiendo.folio}`
+            : turnoLlamado
+            ? `Llamado: ${turnoLlamado.folio}`
+            : 'No hay turno activo'}
+        </div>
 
-  <div className="hero-value small">
-    {turnoAtendiendo
-      ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
-      : turnoLlamado
-      ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
-      : 'No hay turno activo'}
-  </div>
+        {(turnoAtendiendo || turnoLlamado) && (
+          <>
+            <div className="spacer-12" />
+            <div className="meta-box">
+              <div className="meta-title">Cliente actual</div>
+              <div className="meta-value">
+                {turnoAtendiendo?.nombre || turnoLlamado?.nombre || 'Sin nombre'}
+              </div>
+            </div>
+          </>
+        )}
 
-  {turnoLlamado && (
-    <>
-      <div className="spacer-12" />
-      <div className="meta-box">
-        <div className="meta-title">Referencia de llamado</div>
-        <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
-      </div>
-    </>
-  )}
-</section>
+        {turnoLlamado && (
+          <>
+            <div className="spacer-12" />
+            <div className="meta-box">
+              <div className="meta-title">Referencia de llamado</div>
+              <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
+            </div>
+          </>
+        )}
+      </section>
+
       <section className="card">
         <h2>Acciones operativas</h2>
 
