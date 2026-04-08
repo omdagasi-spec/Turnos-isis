@@ -134,7 +134,7 @@ export default function HomePage() {
 
   const estimateMinutes = (index: number) => {
     const baseAttending = turnoAtendiendo ? 30 : 0
-    const baseCalled = turnoLlamado ? 5 : 0
+    const baseCalled = turnoLlamado ? 30 : 0
     return baseAttending + baseCalled + index * 30
   }
 
