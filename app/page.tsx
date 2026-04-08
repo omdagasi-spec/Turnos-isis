@@ -142,7 +142,7 @@ export default function HomePage() {
     <main className="app-shell">
       <div className="topbar">
         <div className="brand-block">
-          <h1>Turnos Isis</h1>
+          <h1>Turnos Tarot</h1>
           <p>Sistema de turnos</p>
         </div>
 
