@@ -327,6 +327,9 @@ export default function AdminPage() {
       <section className="card">
   <div className="section-label">Estado actual</div>
 
+  <section className="card">
+  <div className="section-label">Estado actual</div>
+
   <div className="hero-value small">
     {turnoAtendiendo
       ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
@@ -345,7 +348,6 @@ export default function AdminPage() {
     </>
   )}
 </section>
-
       <section className="card">
         <h2>Acciones operativas</h2>
 
