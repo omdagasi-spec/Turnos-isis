@@ -1,232 +1,346 @@
-'use client'
-
-import { useEffect, useMemo, useState } from 'react'
-import { createClient } from '@supabase/supabase-js'
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
-
-type Turno = {
-  id: number
-  folio: string
-  nombre: string
-  status: string
-  created_at: string
-  llamado_at: string | null
-  atendiendo_at: string | null
+:root {
+  --bg: #081225;
+  --bg-soft: #0d1b31;
+  --card: #11213d;
+  --card-2: #162846;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #f8fafc;
+  --muted: #a8b3c7;
+  --green: #39d98a;
+  --green-2: #22c55e;
+  --blue: #4f7cff;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --purple: #8b5cf6;
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  --radius: 18px;
 }
 
-function formatClock(date: Date) {
-  return date.toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+* {
+  box-sizing: border-box;
 }
 
-function formatDuration(minutes: number) {
-  if (minutes <= 0) return 'Ahora'
-  if (minutes < 60) return `${minutes} min`
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return m === 0 ? `${h} h` : `${h} h ${m} min`
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(circle at top left, rgba(79, 124, 255, 0.18), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(34, 197, 94, 0.12), transparent 24%),
+    var(--bg);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
 }
 
-function formatEstimatedTime(now: Date, minutes: number) {
-  const d = new Date(now.getTime() + minutes * 60000)
-  return d.toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+body {
+  min-height: 100vh;
 }
 
-export default function HomePage() {
-  const [nombre, setNombre] = useState('')
-  const [ticket, setTicket] = useState<string | null>(null)
-  const [turnos, setTurnos] = useState<Turno[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  const [now, setNow] = useState(new Date())
+input,
+button {
+  font: inherit;
+}
 
-  const cargar = async () => {
-    const { data, error } = await supabase
-      .from('turnos')
-      .select('*')
-      .order('created_at', { ascending: true })
+a {
+  color: inherit;
+  text-decoration: none;
+}
 
-    if (error) {
-      setError(`No se pudieron cargar los turnos: ${error.message}`)
-      return
-    }
+.app-shell {
+  max-width: 460px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 18px 16px 28px;
+}
 
-    setTurnos((data as Turno[]) || [])
-  }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
 
-  useEffect(() => {
-    cargar()
+.brand-block h1 {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
 
-    const interval = setInterval(cargar, 3000)
-    const clock = setInterval(() => setNow(new Date()), 1000)
+.brand-block p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
 
-    return () => {
-      clearInterval(interval)
-      clearInterval(clock)
-    }
-  }, [])
+.clock {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
 
-  const handleTomarTurno = async () => {
-    setError('')
-    setSuccess('')
+.card {
+  background: linear-gradient(180deg, var(--card), var(--card-2));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 14px;
+}
 
-    if (!nombre.trim()) {
-      setError('El nombre es obligatorio.')
-      return
-    }
+.card h2,
+.card h3 {
+  margin: 0 0 12px;
+  letter-spacing: -0.02em;
+}
 
-    setLoading(true)
+.section-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
 
-    const { data, error } = await supabase.rpc('crear_turno', {
-      p_nombre: nombre.trim(),
-    })
+.hero-value {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
 
-    setLoading(false)
+.hero-value.small {
+  font-size: 1.55rem;
+}
 
-    if (error) {
-      setError(`No se pudo crear el turno: ${error.message}`)
-      return
-    }
+.input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 15px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  outline: none;
+}
 
-    const folioCreado =
-      Array.isArray(data) ? data?.[0]?.folio : (data as { folio?: string })?.folio
+.input::placeholder {
+  color: #8ea0bb;
+}
 
-    if (!folioCreado) {
-      setError('El turno se creó, pero no se pudo leer el folio devuelto.')
-      await cargar()
-      return
-    }
+.input:focus {
+  border-color: rgba(79, 124, 255, 0.8);
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.16);
+}
 
-    setTicket(folioCreado)
-    setSuccess('Turno generado correctamente.')
-    setNombre('')
-    await cargar()
+.btn {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  padding: 15px 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease, filter 0.12s ease;
+}
 
-    setTimeout(() => {
-      setTicket(null)
-    }, 10000)
-  }
+.btn:hover {
+  filter: brightness(1.05);
+}
 
-  const turnoLlamado = useMemo(
-    () => turnos.find((t) => t.status === 'llamado') || null,
-    [turnos]
-  )
+.btn:active {
+  transform: scale(0.99);
+}
 
-  const turnoAtendiendo = useMemo(
-    () => turnos.find((t) => t.status === 'atendiendo') || null,
-    [turnos]
-  )
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
-  const listaEspera = useMemo(
-    () => turnos.filter((t) => t.status === 'en_espera'),
-    [turnos]
-  )
+.btn-green {
+  background: linear-gradient(180deg, #2fdd8d, #1fb96c);
+  color: white;
+}
 
-  const estimateMinutes = (index: number) => {
-    const baseAttending = turnoAtendiendo ? 30 : 0
-    const baseCalled = turnoLlamado ? 5 : 0
-    return baseAttending + baseCalled + index * 30
-  }
+.btn-blue {
+  background: linear-gradient(180deg, #5686ff, #3767e6);
+  color: white;
+}
 
-  return (
-    <main className="app-shell">
-      <div className="topbar">
-        <div className="brand-block">
-          <h1>Turnos Isis</h1>
-          <p>Sistema de turnos</p>
-        </div>
+.btn-purple {
+  background: linear-gradient(180deg, #9a74ff, #7c4dff);
+  color: white;
+}
 
-        <div className="clock">{formatClock(now)}</div>
-      </div>
+.btn-orange {
+  background: linear-gradient(180deg, #f6b24b, #e39012);
+  color: white;
+}
 
-      {error && <div className="error-box">{error}</div>}
-      {success && !error && <div className="success-box">{success}</div>}
+.btn-red {
+  background: linear-gradient(180deg, #ff6f6f, #e73a3a);
+  color: white;
+}
 
-      <section className="card">
-        <h2>Toma tu turno</h2>
+.ticket-box {
+  text-align: center;
+}
 
-        <input
-          className="input"
-          placeholder="Nombre"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-        />
+.ticket-box .ticket {
+  margin-top: 10px;
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--green);
+  letter-spacing: -0.04em;
+}
 
-        <div className="spacer-12" />
+.grid-gap {
+  display: grid;
+  gap: 10px;
+}
 
-        <button className="btn btn-green" onClick={handleTomarTurno} disabled={loading}>
-          {loading ? 'Generando...' : 'Tomar turno'}
-        </button>
-      </section>
+.queue-item {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+}
 
-      {ticket && (
-        <section className="card ticket-box">
-          <div className="section-label">Tu turno es</div>
-          <div className="ticket">{ticket}</div>
-        </section>
-      )}
+.queue-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+}
 
-      <section className="card">
-        <div className="section-label">Estado actual</div>
-        <div className="hero-value">
-          {turnoAtendiendo ? 'Lectura en curso' : 'No hay lectura en curso'}
-        </div>
-      </section>
+.queue-folio {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
 
-      <section className="card">
-        <div className="section-label">Turno llamado</div>
-        <div className="hero-value small">
-          {turnoLlamado ? `${turnoLlamado.folio} - ${turnoLlamado.nombre}` : 'Sin turno llamado'}
-        </div>
-      </section>
+.queue-name {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 0.98rem;
+}
 
-      <section className="card">
-        <h2>Lista de espera</h2>
+.badge {
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
 
-        {listaEspera.length === 0 && (
-          <div className="muted-empty">No hay turnos en espera</div>
-        )}
+.badge-green {
+  background: rgba(57, 217, 138, 0.14);
+  color: #7ef0b2;
+}
 
-        <div className="grid-gap">
-          {listaEspera.map((t, index) => {
-            const mins = estimateMinutes(index)
-            return (
-              <div className="queue-item" key={t.id}>
-                <div className="queue-top">
-                  <div>
-                    <div className="queue-folio">{t.folio}</div>
-                    <div className="queue-name">{t.nombre}</div>
-                  </div>
+.badge-blue {
+  background: rgba(79, 124, 255, 0.14);
+  color: #95b2ff;
+}
 
-                  <div className="badge badge-green">En espera</div>
-                </div>
+.badge-orange {
+  background: rgba(245, 158, 11, 0.14);
+  color: #ffd08a;
+}
 
-                <div className="meta-row">
-                  <div className="meta-box">
-                    <div className="meta-title">Espera aproximada</div>
-                    <div className="meta-value">{formatDuration(mins)}</div>
-                  </div>
+.meta-row {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
 
-                  <div className="meta-box">
-                    <div className="meta-title">Hora estimada</div>
-                    <div className="meta-value">{formatEstimatedTime(now, mins)}</div>
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-    </main>
-  )
+.meta-box {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.meta-title {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.meta-value {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.error-box {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #ffd2d2;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 0.95rem;
+}
+
+.success-box {
+  background: rgba(57, 217, 138, 0.14);
+  border: 1px solid rgba(57, 217, 138, 0.28);
+  color: #bdf6d8;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 0.95rem;
+}
+
+.muted-empty {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.admin-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-login {
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 28px 16px;
+  display: flex;
+  align-items: center;
+}
+
+.admin-login-card {
+  width: 100%;
+  background: linear-gradient(180deg, var(--card), var(--card-2));
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+
+.admin-login-card h1 {
+  margin: 0 0 10px;
+  font-size: 2rem;
+}
+
+.admin-login-card p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.spacer-12 {
+  height: 12px;
+}
+
+.spacer-8 {
+  height: 8px;
 }
