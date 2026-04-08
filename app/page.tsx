@@ -25,20 +25,46 @@ function formatClock(date: Date) {
   })
 }
 
-function formatDuration(minutes: number) {
+function formatDurationFromSeconds(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds)
+  const minutes = Math.ceil(safe / 60)
+
   if (minutes <= 0) return 'Ahora'
   if (minutes < 60) return `${minutes} min`
+
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
+
   return m === 0 ? `${h} h` : `${h} h ${m} min`
 }
 
-function formatEstimatedTime(now: Date, minutes: number) {
-  const d = new Date(now.getTime() + minutes * 60000)
+function formatEstimatedTime(now: Date, totalSeconds: number) {
+  const d = new Date(now.getTime() + Math.max(0, totalSeconds) * 1000)
   return d.toLocaleTimeString('es-MX', {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+function formatCountdown(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds)
+  const minutes = Math.floor(safe / 60)
+  const seconds = safe % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
+function getRemainingCalledSeconds(turno: Turno | null, now: Date) {
+  if (!turno?.llamado_at) return 0
+  const start = new Date(turno.llamado_at).getTime()
+  const end = start + 5 * 60 * 1000
+  return Math.max(0, Math.floor((end - now.getTime()) / 1000))
+}
+
+function getRemainingAttendingSeconds(turno: Turno | null, now: Date) {
+  if (!turno?.atendiendo_at) return 0
+  const start = new Date(turno.atendiendo_at).getTime()
+  const end = start + 30 * 60 * 1000
+  return Math.max(0, Math.floor((end - now.getTime()) / 1000))
 }
 
 export default function HomePage() {
@@ -67,11 +93,23 @@ export default function HomePage() {
   useEffect(() => {
     cargar()
 
-    const interval = setInterval(cargar, 3000)
+    const channel = supabase
+      .channel('turnos-realtime-cliente')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'turnos' },
+        async () => {
+          await cargar()
+        }
+      )
+      .subscribe()
+
+    const backupInterval = setInterval(cargar, 8000)
     const clock = setInterval(() => setNow(new Date()), 1000)
 
     return () => {
-      clearInterval(interval)
+      supabase.removeChannel(channel)
+      clearInterval(backupInterval)
       clearInterval(clock)
     }
   }, [])
@@ -132,10 +170,24 @@ export default function HomePage() {
     [turnos]
   )
 
-  const estimateMinutes = (index: number) => {
-    const baseAttending = turnoAtendiendo ? 30 : 0
-    const baseCalled = turnoLlamado ? 30 : 0
-    return baseAttending + baseCalled + index * 30
+  const countdownSeconds = useMemo(
+    () => getRemainingCalledSeconds(turnoLlamado, now),
+    [turnoLlamado, now]
+  )
+
+  const attendingRemainingSeconds = useMemo(
+    () => getRemainingAttendingSeconds(turnoAtendiendo, now),
+    [turnoAtendiendo, now]
+  )
+
+  const calledRemainingSeconds = useMemo(
+    () => getRemainingCalledSeconds(turnoLlamado, now),
+    [turnoLlamado, now]
+  )
+
+  const getWaitSecondsForIndex = (index: number) => {
+    const activeBase = attendingRemainingSeconds + calledRemainingSeconds
+    return activeBase + index * 30 * 60
   }
 
   return (
@@ -184,29 +236,29 @@ export default function HomePage() {
       </section>
 
       <section className="card">
-  <div className="section-label">Turno llamado</div>
-  <div className="hero-value small">
-    {turnoLlamado ? `${turnoLlamado.folio} - ${turnoLlamado.nombre}` : 'Sin turno llamado'}
-  </div>
+        <div className="section-label">Turno llamado</div>
+        <div className="hero-value small">
+          {turnoLlamado ? `${turnoLlamado.folio} - ${turnoLlamado.nombre}` : 'Sin turno llamado'}
+        </div>
 
-  {turnoLlamado && (
-    <>
-      <div className="spacer-12" />
+        {turnoLlamado && (
+          <>
+            <div className="spacer-12" />
 
-      <div className="meta-box">
-        <div className="meta-title">Tiempo para presentarse</div>
-        <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
-      </div>
+            <div className="meta-box">
+              <div className="meta-title">Tiempo para presentarse</div>
+              <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
+            </div>
 
-      <div className="spacer-8" />
+            <div className="spacer-8" />
 
-      <div className="muted-empty">
-        Pasa ahora. Si no te presentas antes de que termine la cuenta regresiva,
-        tu turno será reasignado.
-      </div>
-    </>
-  )}
-</section>
+            <div className="muted-empty">
+              Pasa ahora. Si no te presentas antes de que termine la cuenta regresiva,
+              tu turno será reasignado.
+            </div>
+          </>
+        )}
+      </section>
 
       <section className="card">
         <h2>Lista de espera</h2>
@@ -217,7 +269,8 @@ export default function HomePage() {
 
         <div className="grid-gap">
           {listaEspera.map((t, index) => {
-            const mins = estimateMinutes(index)
+            const waitSeconds = getWaitSecondsForIndex(index)
+
             return (
               <div className="queue-item" key={t.id}>
                 <div className="queue-top">
@@ -232,12 +285,16 @@ export default function HomePage() {
                 <div className="meta-row">
                   <div className="meta-box">
                     <div className="meta-title">Espera aproximada</div>
-                    <div className="meta-value">{formatDuration(mins)}</div>
+                    <div className="meta-value">
+                      {formatDurationFromSeconds(waitSeconds)}
+                    </div>
                   </div>
 
                   <div className="meta-box">
                     <div className="meta-title">Hora estimada</div>
-                    <div className="meta-value">{formatEstimatedTime(now, mins)}</div>
+                    <div className="meta-value">
+                      {formatEstimatedTime(now, waitSeconds)}
+                    </div>
                   </div>
                 </div>
               </div>
