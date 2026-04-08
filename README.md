@@ -1,4 +1,4 @@
-# Turnos Isis
+# Turnos Tarot
 
 Proyecto mínimo funcional en Next.js + Supabase para prueba pública.
 
