@@ -65,9 +65,8 @@ function getRemainingAttendingMinutes(turno: Turno | null, now: Date) {
   const start = new Date(turno.atendiendo_at).getTime()
   const end = start + 30 * 60 * 1000
   const diffMs = end - now.getTime()
-  const minutes = Math.ceil(Math.max(0, diffMs) / 60000)
 
-  return minutes
+  return Math.ceil(Math.max(0, diffMs) / 60000)
 }
 
 export default function HomePage() {
@@ -184,9 +183,15 @@ export default function HomePage() {
   )
 
   const getWaitMinutesForIndex = (index: number) => {
-    const attendingBase = turnoAtendiendo ? attendingRemainingMinutes : 0
-    const calledBase = turnoLlamado ? 30 : 0
-    return attendingBase + calledBase + index * 30
+    if (turnoAtendiendo) {
+      return attendingRemainingMinutes + index * 30
+    }
+
+    if (turnoLlamado) {
+      return (index + 1) * 30
+    }
+
+    return index * 30
   }
 
   return (
