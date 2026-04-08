@@ -200,73 +200,27 @@ export default function AdminPage() {
     await cargar()
   }
 
-  const handleBorrarTurnos = async () => {
-  limpiarMensajes()
+<section className="card">
+  <div className="section-label">Estado actual</div>
 
-  const confirmacion = prompt('Escribe ELIMINAR para confirmar')
-  if (confirmacion !== 'ELIMINAR') {
-    setError('Confirmación cancelada.')
-    return
-  }
+  <div className="hero-value small">
+    {turnoAtendiendo
+      ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
+      : turnoLlamado
+      ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
+      : 'No hay turno activo'}
+  </div>
 
-  if (hayTurnoActivo) {
-    setError(
-      'No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.'
-    )
-    return
-  }
-
-  const idsResult = await supabase.from('turnos').select('id')
-
-  if (idsResult.error) {
-    setError(`No se pudieron leer los turnos para borrado: ${idsResult.error.message}`)
-    return
-  }
-
-  const ids = (idsResult.data || []).map((row) => row.id)
-
-  if (ids.length === 0) {
-    setSuccess('No hay turnos para borrar.')
-    await cargar()
-    return
-  }
-
-  const deleteResult = await supabase.from('turnos').delete().in('id', ids)
-
-  if (deleteResult.error) {
-    setError(`No se pudieron borrar los turnos: ${deleteResult.error.message}`)
-    return
-  }
-
-  setSuccess('Todos los turnos fueron eliminados.')
-  await cargar()
-}
-
-    const idsResult = await supabase.from('turnos').select('id')
-
-    if (idsResult.error) {
-      setError(`No se pudieron leer los turnos para borrado: ${idsResult.error.message}`)
-      return
-    }
-
-    const ids = (idsResult.data || []).map((row) => row.id)
-
-    if (ids.length === 0) {
-      setSuccess('No hay turnos para borrar.')
-      await cargar()
-      return
-    }
-
-    const deleteResult = await supabase.from('turnos').delete().in('id', ids)
-
-    if (deleteResult.error) {
-      setError(`No se pudieron borrar los turnos: ${deleteResult.error.message}`)
-      return
-    }
-
-    setSuccess('Todos los turnos fueron eliminados.')
-    await cargar()
-  }
+  {turnoLlamado && (
+    <>
+      <div className="spacer-12" />
+      <div className="meta-box">
+        <div className="meta-title">Referencia de llamado</div>
+        <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
+      </div>
+    </>
+  )}
+</section>
 
   if (!authorized) {
     return (
