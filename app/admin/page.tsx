@@ -325,26 +325,26 @@ export default function AdminPage() {
       {success && !error && <div className="success-box">{success}</div>}
 
       <section className="card">
-        <div className="section-label">Estado actual</div>
+  <div className="section-label">Estado actual</div>
 
-        <div className="hero-value small">
-          {turnoAtendiendo
-            ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
-            : turnoLlamado
-            ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
-            : 'No hay turno activo'}
-        </div>
+  <div className="hero-value small">
+    {turnoAtendiendo
+      ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
+      : turnoLlamado
+      ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
+      : 'No hay turno activo'}
+  </div>
 
-        {turnoLlamado && (
-          <>
-            <div className="spacer-12" />
-            <div className="meta-box">
-              <div className="meta-title">Referencia de llamado</div>
-              <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
-            </div>
-          </>
-        )}
-      </section>
+  {turnoLlamado && (
+    <>
+      <div className="spacer-12" />
+      <div className="meta-box">
+        <div className="meta-title">Referencia de llamado</div>
+        <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
+      </div>
+    </>
+  )}
+</section>
 
       <section className="card">
         <h2>Acciones operativas</h2>
