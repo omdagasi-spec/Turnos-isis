@@ -109,6 +109,8 @@ export default function AdminPage() {
     [turnoLlamado, now]
   )
 
+  const hayTurnoActivo = Boolean(turnoLlamado || turnoAtendiendo)
+
   const limpiarMensajes = () => {
     setError('')
     setSuccess('')
@@ -117,8 +119,8 @@ export default function AdminPage() {
   const handleLlamarSiguiente = async () => {
     limpiarMensajes()
 
-    if (turnoLlamado || turnoAtendiendo) {
-      setError('Ya existe un turno activo. Finaliza o gestiona el actual antes de llamar otro.')
+    if (hayTurnoActivo) {
+      setError('No se puede llamar al siguiente mientras exista un turno llamado o una lectura en curso.')
       return
     }
 
@@ -205,6 +207,11 @@ export default function AdminPage() {
       return
     }
 
+    if (hayTurnoActivo) {
+      setError('No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.')
+      return
+    }
+
     const rpcResult = await supabase.rpc('borrar_todos_los_turnos')
 
     if (!rpcResult.error) {
@@ -213,7 +220,10 @@ export default function AdminPage() {
       return
     }
 
-    const fallback = await supabase.from('turnos').delete().neq('id', 0)
+    const fallback = await supabase
+      .from('turnos')
+      .delete()
+      .gte('id', 1)
 
     if (fallback.error) {
       setError(`No se pudieron borrar los turnos: ${fallback.error.message}`)
@@ -306,19 +316,40 @@ export default function AdminPage() {
         <h2>Acciones operativas</h2>
 
         <div className="admin-actions">
-          <button className="btn btn-blue" onClick={handleLlamarSiguiente}>
+          <button
+            className="btn btn-blue"
+            onClick={handleLlamarSiguiente}
+            disabled={hayTurnoActivo}
+            title={
+              hayTurnoActivo
+                ? 'No disponible mientras exista un turno llamado o una lectura en curso.'
+                : 'Llamar siguiente'
+            }
+          >
             Llamar siguiente
           </button>
 
-          <button className="btn btn-green" onClick={handleIniciarAtencion}>
+          <button
+            className="btn btn-green"
+            onClick={handleIniciarAtencion}
+            disabled={!turnoLlamado}
+          >
             Iniciar atención
           </button>
 
-          <button className="btn btn-purple" onClick={handleFinalizarAtencion}>
+          <button
+            className="btn btn-purple"
+            onClick={handleFinalizarAtencion}
+            disabled={!turnoAtendiendo}
+          >
             Finalizar atención
           </button>
 
-          <button className="btn btn-orange" onClick={handlePasarTurno}>
+          <button
+            className="btn btn-orange"
+            onClick={handlePasarTurno}
+            disabled={!turnoLlamado}
+          >
             Pasar turno
           </button>
         </div>
@@ -350,7 +381,16 @@ export default function AdminPage() {
       <section className="card">
         <h2>Acciones críticas</h2>
 
-        <button className="btn btn-red" onClick={handleBorrarTurnos}>
+        <button
+          className="btn btn-red"
+          onClick={handleBorrarTurnos}
+          disabled={hayTurnoActivo}
+          title={
+            hayTurnoActivo
+              ? 'No disponible mientras exista un turno llamado o una lectura en curso.'
+              : 'Borrar turnos'
+          }
+        >
           Borrar turnos
         </button>
       </section>
