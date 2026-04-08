@@ -184,11 +184,29 @@ export default function HomePage() {
       </section>
 
       <section className="card">
-        <div className="section-label">Turno llamado</div>
-        <div className="hero-value small">
-          {turnoLlamado ? `${turnoLlamado.folio} - ${turnoLlamado.nombre}` : 'Sin turno llamado'}
-        </div>
-      </section>
+  <div className="section-label">Turno llamado</div>
+  <div className="hero-value small">
+    {turnoLlamado ? `${turnoLlamado.folio} - ${turnoLlamado.nombre}` : 'Sin turno llamado'}
+  </div>
+
+  {turnoLlamado && (
+    <>
+      <div className="spacer-12" />
+
+      <div className="meta-box">
+        <div className="meta-title">Tiempo para presentarse</div>
+        <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
+      </div>
+
+      <div className="spacer-8" />
+
+      <div className="muted-empty">
+        Pasa ahora. Si no te presentas antes de que termine la cuenta regresiva,
+        tu turno será reasignado.
+      </div>
+    </>
+  )}
+</section>
 
       <section className="card">
         <h2>Lista de espera</h2>
