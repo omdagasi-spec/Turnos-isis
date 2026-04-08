@@ -224,13 +224,25 @@ export default function AdminPage() {
       return
     }
 
-    const fallback = await supabase
-      .from('turnos')
-      .delete()
-      .not('id', 'is', null)
+    const idsResult = await supabase.from('turnos').select('id')
 
-    if (fallback.error) {
-      setError(`No se pudieron borrar los turnos: ${fallback.error.message}`)
+    if (idsResult.error) {
+      setError(`No se pudieron leer los turnos para borrado: ${idsResult.error.message}`)
+      return
+    }
+
+    const ids = (idsResult.data || []).map((row) => row.id)
+
+    if (ids.length === 0) {
+      setSuccess('No hay turnos para borrar.')
+      await cargar()
+      return
+    }
+
+    const deleteResult = await supabase.from('turnos').delete().in('id', ids)
+
+    if (deleteResult.error) {
+      setError(`No se pudieron borrar los turnos: ${deleteResult.error.message}`)
       return
     }
 
