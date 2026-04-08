@@ -120,7 +120,9 @@ export default function AdminPage() {
     limpiarMensajes()
 
     if (hayTurnoActivo) {
-      setError('No se puede llamar al siguiente mientras exista un turno llamado o una lectura en curso.')
+      setError(
+        'No se puede llamar al siguiente mientras exista un turno llamado o una lectura en curso.'
+      )
       return
     }
 
@@ -208,7 +210,9 @@ export default function AdminPage() {
     }
 
     if (hayTurnoActivo) {
-      setError('No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.')
+      setError(
+        'No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.'
+      )
       return
     }
 
@@ -223,7 +227,7 @@ export default function AdminPage() {
     const fallback = await supabase
       .from('turnos')
       .delete()
-      .gte('id', 1)
+      .not('id', 'is', null)
 
     if (fallback.error) {
       setError(`No se pudieron borrar los turnos: ${fallback.error.message}`)
