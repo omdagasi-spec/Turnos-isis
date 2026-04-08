@@ -201,28 +201,46 @@ export default function AdminPage() {
   }
 
   const handleBorrarTurnos = async () => {
-    limpiarMensajes()
+  limpiarMensajes()
 
-    const confirmacion = prompt('Escribe ELIMINAR para confirmar')
-    if (confirmacion !== 'ELIMINAR') {
-      setError('Confirmación cancelada.')
-      return
-    }
+  const confirmacion = prompt('Escribe ELIMINAR para confirmar')
+  if (confirmacion !== 'ELIMINAR') {
+    setError('Confirmación cancelada.')
+    return
+  }
 
-    if (hayTurnoActivo) {
-      setError(
-        'No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.'
-      )
-      return
-    }
+  if (hayTurnoActivo) {
+    setError(
+      'No se pueden borrar turnos mientras exista un turno llamado o una lectura en curso.'
+    )
+    return
+  }
 
-    const rpcResult = await supabase.rpc('borrar_todos_los_turnos')
+  const idsResult = await supabase.from('turnos').select('id')
 
-    if (!rpcResult.error) {
-      setSuccess('Todos los turnos fueron eliminados.')
-      await cargar()
-      return
-    }
+  if (idsResult.error) {
+    setError(`No se pudieron leer los turnos para borrado: ${idsResult.error.message}`)
+    return
+  }
+
+  const ids = (idsResult.data || []).map((row) => row.id)
+
+  if (ids.length === 0) {
+    setSuccess('No hay turnos para borrar.')
+    await cargar()
+    return
+  }
+
+  const deleteResult = await supabase.from('turnos').delete().in('id', ids)
+
+  if (deleteResult.error) {
+    setError(`No se pudieron borrar los turnos: ${deleteResult.error.message}`)
+    return
+  }
+
+  setSuccess('Todos los turnos fueron eliminados.')
+  await cargar()
+}
 
     const idsResult = await supabase.from('turnos').select('id')
 
