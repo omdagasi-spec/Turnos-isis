@@ -242,11 +242,8 @@ export default function HomePage() {
         {turnoAtendiendo && (
           <>
             <div className="spacer-12" />
-            <div className="meta-box">
-              <div className="meta-title">Turno en atención</div>
-              <div className="meta-value">
-                {turnoAtendiendo.folio} - {turnoAtendiendo.nombre}
-              </div>
+            <div className="hero-value small">
+              {turnoAtendiendo.folio} - {turnoAtendiendo.nombre}
             </div>
           </>
         )}
