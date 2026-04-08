@@ -25,6 +25,20 @@ function formatClock(date: Date) {
   })
 }
 
+function formatCountdown(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds)
+  const minutes = Math.floor(safe / 60)
+  const seconds = safe % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
+function getRemainingCalledSeconds(turno: Turno | null, now: Date) {
+  if (!turno?.llamado_at) return 0
+  const start = new Date(turno.llamado_at).getTime()
+  const end = start + 5 * 60 * 1000
+  return Math.max(0, Math.floor((end - now.getTime()) / 1000))
+}
+
 export default function AdminPage() {
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [now, setNow] = useState(new Date())
@@ -54,11 +68,23 @@ export default function AdminPage() {
 
     cargar()
 
-    const interval = setInterval(cargar, 3000)
+    const channel = supabase
+      .channel('turnos-realtime-admin')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'turnos' },
+        async () => {
+          await cargar()
+        }
+      )
+      .subscribe()
+
+    const backupInterval = setInterval(cargar, 8000)
     const clock = setInterval(() => setNow(new Date()), 1000)
 
     return () => {
-      clearInterval(interval)
+      supabase.removeChannel(channel)
+      clearInterval(backupInterval)
       clearInterval(clock)
     }
   }, [authorized])
@@ -76,6 +102,11 @@ export default function AdminPage() {
   const listaEspera = useMemo(
     () => turnos.filter((t) => t.status === 'en_espera'),
     [turnos]
+  )
+
+  const countdownSeconds = useMemo(
+    () => getRemainingCalledSeconds(turnoLlamado, now),
+    [turnoLlamado, now]
   )
 
   const limpiarMensajes = () => {
@@ -240,9 +271,19 @@ export default function AdminPage() {
           {turnoAtendiendo
             ? `Atendiendo: ${turnoAtendiendo.folio}`
             : turnoLlamado
-            ? `Llamado: ${turnoLlamado.folio}`
+            ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
             : 'No hay turno activo'}
         </div>
+
+        {turnoLlamado && (
+          <>
+            <div className="spacer-12" />
+            <div className="meta-box">
+              <div className="meta-title">Cuenta regresiva de llamado</div>
+              <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="card">
