@@ -25,21 +25,20 @@ function formatClock(date: Date) {
   })
 }
 
-function formatDurationFromSeconds(totalSeconds: number) {
-  const safe = Math.max(0, totalSeconds)
-  const minutes = Math.ceil(safe / 60)
+function formatDurationFromMinutes(totalMinutes: number) {
+  const safe = Math.max(0, totalMinutes)
 
-  if (minutes <= 0) return 'Ahora'
-  if (minutes < 60) return `${minutes} min`
+  if (safe <= 0) return 'Ahora'
+  if (safe < 60) return `${safe} min`
 
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
+  const h = Math.floor(safe / 60)
+  const m = safe % 60
 
   return m === 0 ? `${h} h` : `${h} h ${m} min`
 }
 
-function formatEstimatedTime(now: Date, totalSeconds: number) {
-  const d = new Date(now.getTime() + Math.max(0, totalSeconds) * 1000)
+function formatEstimatedTime(now: Date, totalMinutes: number) {
+  const d = new Date(now.getTime() + Math.max(0, totalMinutes) * 60000)
   return d.toLocaleTimeString('es-MX', {
     hour: '2-digit',
     minute: '2-digit',
@@ -60,11 +59,15 @@ function getRemainingCalledSeconds(turno: Turno | null, now: Date) {
   return Math.max(0, Math.floor((end - now.getTime()) / 1000))
 }
 
-function getRemainingAttendingSeconds(turno: Turno | null, now: Date) {
+function getRemainingAttendingMinutes(turno: Turno | null, now: Date) {
   if (!turno?.atendiendo_at) return 0
+
   const start = new Date(turno.atendiendo_at).getTime()
   const end = start + 30 * 60 * 1000
-  return Math.max(0, Math.floor((end - now.getTime()) / 1000))
+  const diffMs = end - now.getTime()
+  const minutes = Math.ceil(Math.max(0, diffMs) / 60000)
+
+  return minutes
 }
 
 export default function HomePage() {
@@ -175,19 +178,15 @@ export default function HomePage() {
     [turnoLlamado, now]
   )
 
-  const attendingRemainingSeconds = useMemo(
-    () => getRemainingAttendingSeconds(turnoAtendiendo, now),
+  const attendingRemainingMinutes = useMemo(
+    () => getRemainingAttendingMinutes(turnoAtendiendo, now),
     [turnoAtendiendo, now]
   )
 
-  const calledRemainingSeconds = useMemo(
-    () => getRemainingCalledSeconds(turnoLlamado, now),
-    [turnoLlamado, now]
-  )
-
-  const getWaitSecondsForIndex = (index: number) => {
-    const activeBase = attendingRemainingSeconds + calledRemainingSeconds
-    return activeBase + index * 30 * 60
+  const getWaitMinutesForIndex = (index: number) => {
+    const attendingBase = turnoAtendiendo ? attendingRemainingMinutes : 0
+    const calledBase = turnoLlamado ? 30 : 0
+    return attendingBase + calledBase + index * 30
   }
 
   return (
@@ -230,9 +229,22 @@ export default function HomePage() {
 
       <section className="card">
         <div className="section-label">Estado actual</div>
+
         <div className="hero-value">
           {turnoAtendiendo ? 'Lectura en curso' : 'No hay lectura en curso'}
         </div>
+
+        {turnoAtendiendo && (
+          <>
+            <div className="spacer-12" />
+            <div className="meta-box">
+              <div className="meta-title">Turno en atención</div>
+              <div className="meta-value">
+                {turnoAtendiendo.folio} - {turnoAtendiendo.nombre}
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="card">
@@ -246,15 +258,15 @@ export default function HomePage() {
             <div className="spacer-12" />
 
             <div className="meta-box">
-              <div className="meta-title">Tiempo para presentarse</div>
+              <div className="meta-title">Tiempo de llamado</div>
               <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
             </div>
 
             <div className="spacer-8" />
 
             <div className="muted-empty">
-              Pasa ahora. Si no te presentas antes de que termine la cuenta regresiva,
-              tu turno será reasignado.
+              Turno en llamada. El tiempo mostrado es solo informativo. La gestión
+              del turno se realiza manualmente por el operador.
             </div>
           </>
         )}
@@ -269,7 +281,7 @@ export default function HomePage() {
 
         <div className="grid-gap">
           {listaEspera.map((t, index) => {
-            const waitSeconds = getWaitSecondsForIndex(index)
+            const waitMinutes = getWaitMinutesForIndex(index)
 
             return (
               <div className="queue-item" key={t.id}>
@@ -286,14 +298,14 @@ export default function HomePage() {
                   <div className="meta-box">
                     <div className="meta-title">Espera aproximada</div>
                     <div className="meta-value">
-                      {formatDurationFromSeconds(waitSeconds)}
+                      {formatDurationFromMinutes(waitMinutes)}
                     </div>
                   </div>
 
                   <div className="meta-box">
                     <div className="meta-title">Hora estimada</div>
                     <div className="meta-value">
-                      {formatEstimatedTime(now, waitSeconds)}
+                      {formatEstimatedTime(now, waitMinutes)}
                     </div>
                   </div>
                 </div>
