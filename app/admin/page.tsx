@@ -116,11 +116,19 @@ export default function AdminPage() {
 
   const handleLlamarSiguiente = async () => {
     limpiarMensajes()
+
+    if (turnoLlamado || turnoAtendiendo) {
+      setError('Ya existe un turno activo. Finaliza o gestiona el actual antes de llamar otro.')
+      return
+    }
+
     const { error } = await supabase.rpc('llamar_siguiente_turno')
+
     if (error) {
       setError(`No se pudo llamar el siguiente turno: ${error.message}`)
       return
     }
+
     setSuccess('Se llamó el siguiente turno.')
     await cargar()
   }
@@ -197,10 +205,18 @@ export default function AdminPage() {
       return
     }
 
-    const { error } = await supabase.rpc('borrar_todos_los_turnos')
+    const rpcResult = await supabase.rpc('borrar_todos_los_turnos')
 
-    if (error) {
-      setError(`No se pudieron borrar los turnos: ${error.message}`)
+    if (!rpcResult.error) {
+      setSuccess('Todos los turnos fueron eliminados.')
+      await cargar()
+      return
+    }
+
+    const fallback = await supabase.from('turnos').delete().neq('id', 0)
+
+    if (fallback.error) {
+      setError(`No se pudieron borrar los turnos: ${fallback.error.message}`)
       return
     }
 
@@ -269,7 +285,7 @@ export default function AdminPage() {
 
         <div className="hero-value small">
           {turnoAtendiendo
-            ? `Atendiendo: ${turnoAtendiendo.folio}`
+            ? `Atendiendo: ${turnoAtendiendo.folio} - ${turnoAtendiendo.nombre}`
             : turnoLlamado
             ? `Llamado: ${turnoLlamado.folio} - ${turnoLlamado.nombre}`
             : 'No hay turno activo'}
@@ -279,7 +295,7 @@ export default function AdminPage() {
           <>
             <div className="spacer-12" />
             <div className="meta-box">
-              <div className="meta-title">Cuenta regresiva de llamado</div>
+              <div className="meta-title">Referencia de llamado</div>
               <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
             </div>
           </>
