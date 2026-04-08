@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Turnos Tarot',
-  description: 'Sistema de turnos Tarot / Tarot',
+  description: 'Sistema de turnos Tarot',
 }
 
 export default function RootLayout({
