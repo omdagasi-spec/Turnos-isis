@@ -163,8 +163,17 @@ a {
 }
 
 .btn-green {
-  background: linear-gradient(180deg, #2fdd8d, #1fb96c);
-  color: white;
+  background: linear-gradient(180deg, #63c9c2, #4fb3ad);
+  color: black;
+  transition: all 0.2s ease;
+}
+
+.btn-green:hover {
+  filter: brightness(1.05);
+}
+
+.btn-green:active {
+  transform: scale(0.99);
 }
 
 .btn-blue {
