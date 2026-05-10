@@ -16,6 +16,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -70,17 +73,14 @@ dependencies {
     // WorkManager
     implementation(libs.work.runtime.ktx)
 
-    // Retrofit + OkHttp
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.gson)
-    implementation(libs.okhttp.logging)
+    // JSON
     implementation(libs.gson)
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
-    // Security
-    implementation(libs.security.crypto)
+    // MediaPipe on-device LLM
+    implementation(libs.mediapipe.tasks.genai)
 
     debugImplementation(libs.androidx.ui.tooling)
 }

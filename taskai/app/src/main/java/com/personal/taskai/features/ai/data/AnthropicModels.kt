@@ -1,33 +1,6 @@
 package com.personal.taskai.features.ai.data
 
-import com.google.gson.annotations.SerializedName
-
-data class AnthropicRequest(
-    val model: String = "claude-sonnet-4-20250514",
-    @SerializedName("max_tokens") val maxTokens: Int = 1000,
-    val system: String,
-    val messages: List<AnthropicMessage>
-)
-
-data class AnthropicMessage(
-    val role: String,
-    val content: String
-)
-
-data class AnthropicResponse(
-    val content: List<ContentBlock>,
-    val usage: Usage?
-)
-
-data class ContentBlock(
-    val type: String,
-    val text: String
-)
-
-data class Usage(
-    @SerializedName("input_tokens") val inputTokens: Int,
-    @SerializedName("output_tokens") val outputTokens: Int
-)
+// Shared data models for the AI chat feature
 
 data class ParsedTask(
     val title: String = "",
