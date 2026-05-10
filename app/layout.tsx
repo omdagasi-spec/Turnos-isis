@@ -2,8 +2,8 @@ import './globals.css'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Turnos Tarot',
-  description: 'Sistema de turnos Tarot',
+  title: 'Turnos Isis',
+  description: 'Sistema de turnos Isis/Tarot',
 }
 
 export default function RootLayout({

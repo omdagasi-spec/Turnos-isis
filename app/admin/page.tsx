@@ -12,6 +12,7 @@ type Turno = {
   id: number
   folio: string
   nombre: string
+  mesa: string
   status: string
   created_at: string
   llamado_at: string | null
@@ -19,10 +20,7 @@ type Turno = {
 }
 
 function formatClock(date: Date) {
-  return date.toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return date.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
 }
 
 function formatCountdown(totalSeconds: number) {
@@ -34,9 +32,46 @@ function formatCountdown(totalSeconds: number) {
 
 function getRemainingCalledSeconds(turno: Turno | null, now: Date) {
   if (!turno?.llamado_at) return 0
-  const start = new Date(turno.llamado_at).getTime()
-  const end = start + 5 * 60 * 1000
+  const end = new Date(turno.llamado_at).getTime() + 5 * 60 * 1000
   return Math.max(0, Math.floor((end - now.getTime()) / 1000))
+}
+
+function exportarCSV(turnos: Turno[]) {
+  const estadoLabel: Record<string, string> = {
+    atendido: 'Atendido',
+    omitido: 'Omitido',
+    en_espera: 'En espera',
+    llamado: 'Llamado',
+    atendiendo: 'Atendiendo',
+  }
+
+  const headers = ['Turno', 'Nombre', 'Mesa', 'Estado']
+  const rows = turnos.map((t) => [
+    t.folio,
+    t.nombre,
+    t.mesa || 'Sin mesa asignada',
+    estadoLabel[t.status] || t.status,
+  ])
+
+  const csv = [headers, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n')
+
+  const today = new Date()
+  const yyyy = today.getFullYear()
+  const mm = String(today.getMonth() + 1).padStart(2, '0')
+  const dd = String(today.getDate()).padStart(2, '0')
+  const filename = `turnos-Isis-${yyyy}-${mm}-${dd}.csv`
+
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }
 
 export default function AdminPage() {
@@ -46,8 +81,7 @@ export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-
-  const ADMIN_PASSWORD = 'IsisTemp2026!'
+  const [authLoading, setAuthLoading] = useState(false)
 
   const cargar = async () => {
     const { data, error } = await supabase
@@ -70,13 +104,7 @@ export default function AdminPage() {
 
     const channel = supabase
       .channel('turnos-realtime-admin')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'turnos' },
-        async () => {
-          await cargar()
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'turnos' }, cargar)
       .subscribe()
 
     const backupInterval = setInterval(cargar, 8000)
@@ -116,15 +144,32 @@ export default function AdminPage() {
     setSuccess('')
   }
 
+  const handleAuth = async () => {
+    limpiarMensajes()
+    setAuthLoading(true)
+
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      })
+
+      if (res.ok) {
+        setAuthorized(true)
+      } else {
+        const body = await res.json()
+        setError(body.error || 'Contraseña incorrecta.')
+      }
+    } catch {
+      setError('Error de conexión al validar la contraseña.')
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
   const handleLlamarSiguiente = async () => {
     limpiarMensajes()
-
-    if (hayTurnoActivo) {
-      setError(
-        'No se puede llamar al siguiente mientras exista un turno llamado o una lectura en curso.'
-      )
-      return
-    }
 
     const { error } = await supabase.rpc('llamar_siguiente_turno')
 
@@ -203,7 +248,7 @@ export default function AdminPage() {
   const handleBorrarTurnos = async () => {
     limpiarMensajes()
 
-    const confirmacion = prompt('Escribe ELIMINAR para confirmar')
+    const confirmacion = prompt('Escribe ELIMINAR para confirmar el borrado y exportar CSV')
     if (confirmacion !== 'ELIMINAR') {
       setError('Confirmación cancelada.')
       return
@@ -216,14 +261,18 @@ export default function AdminPage() {
       return
     }
 
-    const rpcResult = await supabase.rpc('borrar_todos_los_turnos')
+    exportarCSV(turnos)
 
-    if (rpcResult.error) {
-      setError(`No se pudieron borrar los turnos: ${rpcResult.error.message}`)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+
+    const { error } = await supabase.rpc('borrar_todos_los_turnos')
+
+    if (error) {
+      setError(`No se pudieron borrar los turnos: ${error.message}`)
       return
     }
 
-    setSuccess('Todos los turnos fueron eliminados.')
+    setSuccess('CSV exportado y turnos eliminados correctamente.')
     await cargar()
   }
 
@@ -232,7 +281,7 @@ export default function AdminPage() {
       <main className="admin-login">
         <div className="admin-login-card">
           <h1>Panel Admin</h1>
-          <p>Ingresa la contraseña temporal para administrar la cola.</p>
+          <p>Ingresa la contraseña para administrar la cola.</p>
 
           <input
             className="input"
@@ -240,22 +289,13 @@ export default function AdminPage() {
             placeholder="Contraseña"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAuth()}
           />
 
           <div className="spacer-12" />
 
-          <button
-            className="btn btn-green"
-            onClick={() => {
-              if (password === ADMIN_PASSWORD) {
-                setAuthorized(true)
-                setError('')
-              } else {
-                setError('Contraseña incorrecta.')
-              }
-            }}
-          >
-            Ingresar
+          <button className="btn btn-green" onClick={handleAuth} disabled={authLoading}>
+            {authLoading ? 'Verificando...' : 'Ingresar'}
           </button>
 
           {error && (
@@ -276,7 +316,6 @@ export default function AdminPage() {
           <h1>Panel Admin</h1>
           <p>Control operativo de turnos</p>
         </div>
-
         <div className="clock">{formatClock(now)}</div>
       </div>
 
@@ -286,34 +325,50 @@ export default function AdminPage() {
       <section className="card">
         <div className="section-label">Estado actual</div>
 
-        <div className="hero-value small">
-          {turnoAtendiendo
-            ? `Atendiendo: ${turnoAtendiendo.folio}`
-            : turnoLlamado
-            ? `Llamado: ${turnoLlamado.folio}`
-            : 'No hay turno activo'}
-        </div>
-
-        {(turnoAtendiendo || turnoLlamado) && (
+        {turnoAtendiendo ? (
           <>
-            <div className="spacer-12" />
-            <div className="meta-box">
-              <div className="meta-title">Cliente actual</div>
-              <div className="meta-value">
-                {turnoAtendiendo?.nombre || turnoLlamado?.nombre || 'Sin nombre'}
+            <div className="hero-value small">Atendiendo: {turnoAtendiendo.folio}</div>
+            <div className="spacer-8" />
+            <div className="meta-row">
+              <div className="meta-box">
+                <div className="meta-title">Cliente</div>
+                <div className="meta-value">{turnoAtendiendo.nombre}</div>
+              </div>
+              <div className="meta-box">
+                <div className="meta-title">Mesa</div>
+                <div className="meta-value">{turnoAtendiendo.mesa}</div>
               </div>
             </div>
           </>
+        ) : (
+          <div className="hero-value small">Sin atención activa</div>
         )}
 
         {turnoLlamado && (
           <>
             <div className="spacer-12" />
+            <div className="hero-value small">Llamado: {turnoLlamado.folio}</div>
+            <div className="spacer-8" />
+            <div className="meta-row">
+              <div className="meta-box">
+                <div className="meta-title">Cliente</div>
+                <div className="meta-value">{turnoLlamado.nombre}</div>
+              </div>
+              <div className="meta-box">
+                <div className="meta-title">Mesa</div>
+                <div className="meta-value">{turnoLlamado.mesa}</div>
+              </div>
+            </div>
+            <div className="spacer-8" />
             <div className="meta-box">
               <div className="meta-title">Referencia de llamado</div>
               <div className="meta-value">{formatCountdown(countdownSeconds)}</div>
             </div>
           </>
+        )}
+
+        {!turnoAtendiendo && !turnoLlamado && (
+          <div className="spacer-8" />
         )}
       </section>
 
@@ -324,12 +379,7 @@ export default function AdminPage() {
           <button
             className="btn btn-blue"
             onClick={handleLlamarSiguiente}
-            disabled={hayTurnoActivo}
-            title={
-              hayTurnoActivo
-                ? 'No disponible mientras exista un turno llamado o una lectura en curso.'
-                : 'Llamar siguiente'
-            }
+            disabled={!turnoLlamado && listaEspera.length === 0}
           >
             Llamar siguiente
           </button>
@@ -375,8 +425,12 @@ export default function AdminPage() {
                   <div className="queue-folio">{t.folio}</div>
                   <div className="queue-name">{t.nombre}</div>
                 </div>
-
                 <div className="badge badge-green">En espera</div>
+              </div>
+              <div className="spacer-8" />
+              <div className="meta-box">
+                <div className="meta-title">Mesa</div>
+                <div className="meta-value">{t.mesa}</div>
               </div>
             </div>
           ))}
@@ -393,10 +447,10 @@ export default function AdminPage() {
           title={
             hayTurnoActivo
               ? 'No disponible mientras exista un turno llamado o una lectura en curso.'
-              : 'Borrar turnos'
+              : 'Exporta CSV y elimina todos los turnos históricos'
           }
         >
-          Borrar turnos
+          Exportar CSV y eliminar turnos
         </button>
       </section>
     </main>
